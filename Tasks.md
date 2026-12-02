@@ -344,3 +344,13 @@ Complete these tasks in order. Browser builds must use the application's version
   - Preserve semantic table markup, accessible header associations, keyboard usability, and a clear reading order across segments.
   - Add component tests with GIVEN-WHEN-THEN JSDoc for the 20/21 and 40/41 thresholds, even and uneven distributions, contiguous ranking order, mode switching, and shared/final positions.
   - Use Playwright MCP to verify representative 20-, 24-, 40-, 41-, and 64-team standings at supported desktop and tablet viewport sizes, then run the complete project check.
+
+- [x] **T37 — Prevent repeated standings headers in narrow stacked layouts**
+  - Depends on T36.
+  - When the available width cannot display the intended two or three standings segments side by side, recombine the standings into fewer segments that fit; if two columns do not fit, render one continuous table instead of stacking separately headed table segments vertically.
+  - Never place a repeated column-header row between consecutive standings rows in a single visual column, as shown when a multi-segment roster falls back to the current narrow layout.
+  - Preserve the T36 thresholds and balanced contiguous ranges whenever the corresponding columns fit side by side, including 21–40 teams in two columns and 41–64 teams in three columns on sufficiently wide viewports.
+  - Preserve ranking order, displayed positions, shared/final positions, active Overall/Home/Away mode, average total, semantic table headers, keyboard accessibility, and contained horizontal scrolling.
+  - Keep the standings board and page header aligned at every responsive width without introducing page-level horizontal overflow or clipping rows and controls.
+  - Add focused component tests with GIVEN-WHEN-THEN JSDoc for wide multi-column rendering and narrow recombination of representative 21-, 24-, 41-, and 64-team standings, including assertions that only one header row appears when one visual column is used.
+  - Use Playwright MCP to reproduce the reported intermediate-header issue and verify the corrected desktop and tablet layouts across the responsive breakpoint, then run the complete project check.

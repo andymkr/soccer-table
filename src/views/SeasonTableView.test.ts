@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -26,8 +27,10 @@ const DestinationView = { template: '<h1>Destination</h1>' }
 
 describe('season table view', () => {
   let state: AppState
+  const originalInnerWidth = window.innerWidth
 
   beforeEach(() => {
+    setViewportWidth(2560)
     state = { leagues: [createLeague()], seasons: [createSeason()] }
     vi.spyOn(persistenceService, 'load').mockImplementation(() =>
       cloneState(state),
@@ -36,6 +39,7 @@ describe('season table view', () => {
 
   afterEach(() => {
     cleanup()
+    setViewportWidth(originalInnerWidth)
     vi.restoreAllMocks()
   })
 
@@ -156,6 +160,7 @@ describe('season table view', () => {
    * THEN it creates balanced contiguous table segments in left-to-right reading order
    */
   it.each([
+    { teamCount: 14, expectedSizes: [14] },
     { teamCount: 20, expectedSizes: [20] },
     { teamCount: 21, expectedSizes: [11, 10] },
     { teamCount: 24, expectedSizes: [12, 12] },
@@ -190,6 +195,75 @@ describe('season table view', () => {
       expect(screen.getAllByRole('columnheader')).toHaveLength(
         expectedSizes.length * 10,
       )
+    },
+  )
+
+  /**
+   * GIVEN a roster that uses multiple standings columns on a wide viewport
+   * WHEN the viewport narrows until only one table fits
+   * THEN the rows recombine into one continuous table with one column-header row
+   */
+  it.each([21, 24, 41, 64])(
+    'recombines %i standings rows into one narrow table without an intermediate header',
+    async (teamCount) => {
+      state.seasons = [
+        createSeason({
+          teams: createTeams(teamCount),
+          matches: [],
+        }),
+      ]
+      await renderView()
+
+      expect(
+        screen.getAllByRole('table', { name: 'Season standings' }),
+      ).toHaveLength(teamCount <= 40 ? 2 : 3)
+
+      setViewportWidth(1024)
+      fireEvent(window, new Event('resize'))
+
+      await waitFor(() => {
+        expect(
+          screen.getAllByRole('table', { name: 'Season standings' }),
+        ).toHaveLength(1)
+      })
+      expect(screen.getAllByRole('columnheader')).toHaveLength(10)
+      expect(screen.getAllByRole('rowheader')).toHaveLength(teamCount)
+    },
+  )
+
+  /**
+   * GIVEN a 41- or 64-team roster whose intended three columns do not all fit
+   * WHEN the viewport has room for exactly two standings tables
+   * THEN the rankings are recombined into two balanced contiguous ranges
+   */
+  it.each([
+    { teamCount: 41, expectedSizes: [21, 20] },
+    { teamCount: 64, expectedSizes: [32, 32] },
+  ])(
+    'recombines $teamCount standings rows into two fitting ranges',
+    async ({ teamCount, expectedSizes }) => {
+      setViewportWidth(1440)
+      state.seasons = [
+        createSeason({
+          teams: createTeams(teamCount),
+          matches: [],
+        }),
+      ]
+      await renderView()
+
+      const tables = screen.getAllByRole('table', {
+        name: 'Season standings',
+      })
+      expect(
+        tables.map((table) => within(table).getAllByRole('rowheader').length),
+      ).toEqual(expectedSizes)
+      expect(
+        tables.flatMap((table) =>
+          within(table)
+            .getAllByRole('rowheader')
+            .map((cell) => cell.textContent),
+        ),
+      ).toEqual(createTeams(teamCount).map((team) => team.name))
     },
   )
 })
@@ -305,4 +379,11 @@ function createMatch(overrides: Partial<Match> = {}): Match {
 
 function cloneState(source: AppState): AppState {
   return JSON.parse(JSON.stringify(source)) as AppState
+}
+
+function setViewportWidth(width: number): void {
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    value: width,
+  })
 }

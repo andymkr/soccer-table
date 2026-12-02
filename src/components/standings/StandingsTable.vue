@@ -14,6 +14,7 @@ interface TableModeOption {
 }
 
 const props = defineProps<{
+  columnCount: number
   season: Season
 }>()
 
@@ -34,7 +35,9 @@ const activeOption = computed(
 const tableCaption = computed(
   () => `${activeOption.value.label} standings for ${props.season.name}`,
 )
-const segments = computed(() => splitStandingsRows(standings.value.rows))
+const segments = computed(() =>
+  splitStandingsRows(standings.value.rows, props.columnCount),
+)
 const boardStyle = computed(() => ({
   '--standings-columns': segments.value.length,
 }))
@@ -217,17 +220,6 @@ const boardStyle = computed(() => ({
 
   .mode-button {
     padding-inline: 0.45rem;
-  }
-}
-
-@media (max-width: 82rem) {
-  .table-segments {
-    grid-template-columns: 1fr;
-  }
-
-  .table-segments > :not(:first-child) {
-    border-top: 1px solid var(--color-line-strong);
-    border-left: 0;
   }
 }
 </style>
