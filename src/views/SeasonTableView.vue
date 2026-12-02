@@ -3,8 +3,8 @@ import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 
 import StandingsTable from '@/components/standings/StandingsTable.vue'
-import { getStandingsSegmentCount } from '@/components/standings/standingsSegments'
 import NotFoundState from '@/components/layout/NotFoundState.vue'
+import { useStandingsColumnCount } from '@/composables/useStandingsColumnCount'
 import { useLeagueStore } from '@/stores/league'
 import { useSeasonStore } from '@/stores/season'
 
@@ -21,10 +21,11 @@ const season = computed(() => {
   const candidate = seasonStore.seasonById(seasonId.value)
   return candidate?.leagueId === leagueId.value ? candidate : undefined
 })
+const { columnCount } = useStandingsColumnCount(
+  () => season.value?.teams.length ?? 0,
+)
 const pageStyle = computed(() => ({
-  '--standings-columns': getStandingsSegmentCount(
-    season.value?.teams.length ?? 0,
-  ),
+  '--standings-columns': columnCount.value,
 }))
 
 onMounted(() => {
@@ -61,7 +62,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <StandingsTable :season="season" />
+    <StandingsTable :season="season" :column-count="columnCount" />
   </section>
 
   <NotFoundState
