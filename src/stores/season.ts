@@ -222,6 +222,43 @@ export const useSeasonStore = defineStore('seasons', () => {
     }
   }
 
+  function renameTeam(
+    seasonId: string,
+    teamId: string,
+    name: unknown,
+  ): StoreMutationResult<Team> {
+    const season = seasonById(seasonId)
+
+    if (!season) return notFound(`Season ${seasonId} was not found`)
+
+    const team = season.teams.find((candidate) => candidate.id === teamId)
+    if (!team) return notFound(`Team ${teamId} was not found`)
+
+    const nameResult = validateName(name, 'Team name')
+    if (!nameResult.valid) return validationFailure(nameResult.error)
+
+    const normalizedName = nameResult.value.toLocaleLowerCase()
+    const duplicate = season.teams.some(
+      (candidate) =>
+        candidate.id !== teamId &&
+        candidate.name.toLocaleLowerCase() === normalizedName,
+    )
+    if (duplicate) {
+      return validationFailure(
+        `Team name must be unique within the season: ${nameResult.value}`,
+      )
+    }
+
+    const previousName = team.name
+    team.name = nameResult.value
+    const saveResult = appState.persist().then((result) => {
+      if (!result.success) team.name = previousName
+      return result
+    })
+
+    return { success: true, value: team, saveResult }
+  }
+
   function deleteSeason(seasonId: string): StoreMutationResult<Season> {
     const seasonIndex = appState.seasons.findIndex(
       (season) => season.id === seasonId,
@@ -416,6 +453,7 @@ export const useSeasonStore = defineStore('seasons', () => {
     createSeason,
     createSeasonWithFixtures,
     renameSeason,
+    renameTeam,
     deleteSeason,
     setTeamsFromBulkInput,
     generateFixtures,

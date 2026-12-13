@@ -150,6 +150,106 @@ describe('season team, fixture, and result lifecycle', () => {
   })
 
   /**
+   * GIVEN a season with generated fixtures and an existing result
+   * WHEN a team is renamed with valid input
+   * THEN only its name changes while fixture identifiers, relationships, results, and locks remain intact and the name survives reload
+   */
+  it('renames teams without changing season data', async () => {
+    const { seasonStore, season } = createReadySeason()
+    const match = season.matches[0]!
+    seasonStore.updateMatchResult(season.id, match.id, {
+      homeScore: 0,
+      awayScore: 0,
+      homeRedCards: 1,
+      awayRedCards: 1,
+    })
+    const originalMatch = cloneState({ leagues: [], seasons: [season] })
+      .seasons[0]!.matches[0]!
+    const locks = cloneLocks(season.randomTiebreakerLocks)
+
+    const rename = seasonStore.renameTeam(season.id, 'team-missing', 'New name')
+    expect(rename).toMatchObject({ success: false, reason: 'not-found' })
+
+    const validRename = seasonStore.renameTeam(
+      season.id,
+      season.teams[0]!.id,
+      '  New name  ',
+    )
+    expect(validRename).toMatchObject({
+      success: true,
+      value: { name: 'New name' },
+    })
+    if (validRename.success) await validRename.saveResult
+
+    expect(season.teams[0]).toMatchObject({ name: 'New name' })
+    expect(season.matches[0]).toEqual(originalMatch)
+    expect(season.randomTiebreakerLocks).toEqual(locks)
+
+    setActivePinia(createPinia())
+    const reloadedStore = useSeasonStore()
+    await reloadedStore.load()
+    expect(reloadedStore.seasonById(season.id)?.teams[0]).toEqual({
+      id: season.teams[0]!.id,
+      name: 'New name',
+    })
+  })
+
+  /**
+   * GIVEN a season with two existing teams
+   * WHEN an empty or case-insensitive duplicate team name is requested
+   * THEN validation rejects the request without mutating the team or saving
+   */
+  it('rejects empty and duplicate team renames', () => {
+    const { seasonStore, season } = createReadySeason()
+    const saveSpy = vi.mocked(persistenceService.save)
+    saveSpy.mockClear()
+
+    const firstTeamId = season.teams[0]!.id
+    const secondTeamName = season.teams[1]!.name
+    expect(seasonStore.renameTeam(season.id, firstTeamId, '   ')).toMatchObject(
+      {
+        success: false,
+        reason: 'validation',
+      },
+    )
+    expect(
+      seasonStore.renameTeam(season.id, firstTeamId, ` ${secondTeamName} `),
+    ).toMatchObject({ success: false, reason: 'validation' })
+    expect(season.teams[0]?.name).toBe('Alpha')
+    expect(saveSpy).not.toHaveBeenCalled()
+  })
+
+  /**
+   * GIVEN a valid team rename whose persistence operation fails
+   * WHEN the save promise settles
+   * THEN the prior team name is restored in memory and the failure remains visible
+   */
+  it('rolls back a team rename when persistence fails', async () => {
+    const { seasonStore, season } = createReadySeason()
+    vi.mocked(persistenceService.save).mockResolvedValue({
+      success: false,
+      reason: 'disk-full',
+      message: STORAGE_FULL_MESSAGE,
+    })
+
+    const result = seasonStore.renameTeam(
+      season.id,
+      season.teams[0]!.id,
+      'Renamed FC',
+    )
+    expect(result).toMatchObject({
+      success: true,
+      value: { name: 'Renamed FC' },
+    })
+    if (result.success)
+      await expect(result.saveResult).resolves.toMatchObject({
+        success: false,
+        reason: 'disk-full',
+      })
+    expect(season.teams[0]?.name).toBe('Alpha')
+  })
+
+  /**
    * GIVEN a fixture with an existing valid result
    * WHEN an update contains an invalid score or card count
    * THEN the whole update is rejected without mutation or persistence

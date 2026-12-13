@@ -9,6 +9,8 @@ import RegenerateFixturesDialog, {
   type RegenerateFixturesValues,
 } from '@/components/seasons/RegenerateFixturesDialog.vue'
 import SeasonLifecycleActions from '@/components/seasons/SeasonLifecycleActions.vue'
+import TeamRenameDialog from '@/components/seasons/TeamRenameDialog.vue'
+import TeamRoster from '@/components/seasons/TeamRoster.vue'
 import NameDialog from '@/components/management/NameDialog.vue'
 import { useLeagueStore } from '@/stores/league'
 import { useSeasonStore } from '@/stores/season'
@@ -19,7 +21,11 @@ const seasonStore = useSeasonStore()
 const showRenameDialog = shallowRef(false)
 const showResetDialog = shallowRef(false)
 const showRegenerateDialog = shallowRef(false)
+const showTeamRenameDialog = shallowRef(false)
 const actionError = shallowRef<string | null>(null)
+const teamRenameError = shallowRef<string | null>(null)
+const teamRenamePending = shallowRef(false)
+const selectedTeamId = shallowRef<string | null>(null)
 
 const leagueId = computed(() => String(route.params.leagueId ?? ''))
 const seasonId = computed(() => String(route.params.seasonId ?? ''))
@@ -59,6 +65,9 @@ const progressLabel = computed(() => {
 const teamInput = computed(
   () => season.value?.teams.map((team) => team.name).join('\n') ?? '',
 )
+const selectedTeam = computed(() =>
+  season.value?.teams.find((team) => team.id === selectedTeamId.value),
+)
 
 onMounted(() => {
   if (!leagueStore.isLoaded) void leagueStore.load()
@@ -97,6 +106,40 @@ async function regenerateFixtures(
   }
 
   if ((await result.saveResult).success) showRegenerateDialog.value = false
+}
+
+function openTeamRename(teamId: string): void {
+  selectedTeamId.value = teamId
+  teamRenameError.value = null
+  showTeamRenameDialog.value = true
+}
+
+async function renameTeam(name: string): Promise<void> {
+  if (!selectedTeamId.value) return
+
+  teamRenamePending.value = true
+  teamRenameError.value = null
+  const result = seasonStore.renameTeam(
+    seasonId.value,
+    selectedTeamId.value,
+    name,
+  )
+
+  if (!result.success) {
+    teamRenameError.value = result.message
+    teamRenamePending.value = false
+    return
+  }
+
+  const saveResult = await result.saveResult
+  teamRenamePending.value = false
+  if (!saveResult.success) {
+    teamRenameError.value = saveResult.message
+    return
+  }
+
+  showTeamRenameDialog.value = false
+  selectedTeamId.value = null
 }
 </script>
 
@@ -176,6 +219,8 @@ async function regenerateFixtures(
       </RouterLink>
     </nav>
 
+    <TeamRoster :teams="season.teams" @rename="openTeamRename($event.id)" />
+
     <SeasonLifecycleActions
       :can-reset="hasRecordedResults"
       @rename="showRenameDialog = true"
@@ -198,6 +243,15 @@ async function regenerateFixtures(
     submit-label="Save changes"
     :initial-name="season?.name"
     @submit="renameSeason"
+  />
+
+  <TeamRenameDialog
+    v-model:visible="showTeamRenameDialog"
+    :team="selectedTeam"
+    :teams="season?.teams ?? []"
+    :error-message="teamRenameError"
+    :submitting="teamRenamePending"
+    @submit="renameTeam"
   />
 
   <ConfirmSeasonActionDialog

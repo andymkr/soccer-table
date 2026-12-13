@@ -104,6 +104,60 @@ describe('season overview view', () => {
   })
 
   /**
+   * GIVEN a season with a completed fixture and visible team roster
+   * WHEN the user renames a team through its accessible roster action
+   * THEN the new name is shown and persisted without changing the fixture result identifiers
+   */
+  it('renames a team without resetting its fixture result', async () => {
+    await renderView(seasonPath())
+    const originalMatch = cloneState(state).seasons[0]!.matches[0]!
+
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Rename Northside FC' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Rename team' })
+    await fireEvent.update(
+      within(dialog).getByRole('textbox', { name: 'Team name' }),
+      '  Harbor FC  ',
+    )
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Save team name' }),
+    )
+
+    expect(await screen.findByText('Harbor FC')).toBeInTheDocument()
+    expect(state.seasons[0]?.teams[0]?.name).toBe('Harbor FC')
+    expect(state.seasons[0]?.matches[0]).toEqual(originalMatch)
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+  })
+
+  /**
+   * GIVEN a season roster with two teams
+   * WHEN a duplicate or empty name is submitted in the rename dialog
+   * THEN the dialog shows validation feedback and preserves the original name
+   */
+  it('shows team rename validation errors', async () => {
+    await renderView(seasonPath())
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Rename Northside FC' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Rename team' })
+
+    await fireEvent.update(
+      within(dialog).getByRole('textbox', { name: 'Team name' }),
+      'Riverside United',
+    )
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Save team name' }),
+    )
+    expect(
+      within(dialog).getByText(/must be unique within the season/),
+    ).toBeInTheDocument()
+    expect(state.seasons[0]?.teams[0]?.name).toBe('Northside FC')
+  })
+
+  /**
    * GIVEN a season containing a score and card counts
    * WHEN reset is cancelled once and then explicitly confirmed
    * THEN cancellation preserves the result before confirmation clears every value

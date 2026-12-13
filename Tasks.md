@@ -354,3 +354,12 @@ Complete these tasks in order. Browser builds must use the application's version
   - Keep the standings board and page header aligned at every responsive width without introducing page-level horizontal overflow or clipping rows and controls.
   - Add focused component tests with GIVEN-WHEN-THEN JSDoc for wide multi-column rendering and narrow recombination of representative 21-, 24-, 41-, and 64-team standings, including assertions that only one header row appears when one visual column is used.
   - Use Playwright MCP to reproduce the reported intermediate-header issue and verify the corrected desktop and tablet layouts across the responsive breakpoint, then run the complete project check.
+
+- [ ] **T38 — Rename teams without resetting season data**
+  - Add a safe team-renaming flow that allows a team name to be changed after fixtures and results already exist, without regenerating fixtures or wiping any season data.
+  - Update only the existing team's name while preserving its team ID, fixture relationships, home/away assignments, scores, card counts, timestamps, and locked random tiebreaker data.
+  - Validate trimmed names, reject empty names and case-insensitive duplicates within the season, and keep the prior name and all in-memory state intact when validation or persistence fails.
+  - Make the renamed team appear consistently in the season overview, fixtures/results, standings, dialogs, and any relevant season summaries after saving and after reload.
+  - Keep team renaming separate from destructive roster editing and do not unlock or alter fixture generation behavior; require no reset of results or confirmation for a valid non-destructive rename.
+  - Add focused store and component tests with GIVEN-WHEN-THEN JSDoc for renaming before and after results exist, duplicate/empty/trimmed names, persistence failure, reload preservation, and confirmation that fixture and result identifiers remain unchanged.
+  - Use Playwright MCP to verify the accessible rename workflow and visible updated names at desktop and tablet widths, then run the complete project check.
