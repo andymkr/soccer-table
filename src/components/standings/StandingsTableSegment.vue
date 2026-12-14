@@ -63,7 +63,8 @@ defineProps<{
 <style scoped>
 .table-scroll {
   min-width: 0;
-  overflow-x: auto;
+  /* A fitting table should not create a persistent scrollbar track. */
+  overflow-x: clip;
   overscroll-behavior-inline: contain;
 }
 
@@ -134,6 +135,13 @@ defineProps<{
   text-align: left !important;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The shell leaves less than one 40.5rem segment below this width. */
+@media (max-width: 44.5625rem) {
+  .table-scroll {
+    overflow-x: auto;
+  }
 }
 
 .points-cell {

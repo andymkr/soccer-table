@@ -60,15 +60,23 @@ for (const teamCount of [21, 24, 41, 64]) {
         '/leagues/league-responsive/seasons/season-responsive/table',
       )
 
-      await expectResponsiveLayout(page, teamCount <= 40 ? 2 : 3, teamCount)
+      await expectResponsiveLayout(
+        page,
+        teamCount <= 40 ? 2 : 3,
+        teamCount,
+        false,
+      )
 
       if (teamCount > 40) {
         await page.setViewportSize({ width: 1440, height: 900 })
-        await expectResponsiveLayout(page, 2, teamCount)
+        await expectResponsiveLayout(page, 2, teamCount, false)
       }
 
       await page.setViewportSize({ width: 1024, height: 900 })
-      await expectResponsiveLayout(page, 1, teamCount)
+      await expectResponsiveLayout(page, 1, teamCount, false)
+
+      await page.setViewportSize({ width: 375, height: 812 })
+      await expectResponsiveLayout(page, 1, teamCount, true)
     })
   })
 }
@@ -77,6 +85,7 @@ async function expectResponsiveLayout(
   page: import('@playwright/test').Page,
   expectedTableCount: number,
   expectedRowCount: number,
+  expectSegmentScroll: boolean,
 ): Promise<void> {
   const tables = page.getByRole('table', { name: 'Season standings' })
   await expect(tables).toHaveCount(expectedTableCount)
@@ -99,10 +108,24 @@ async function expectResponsiveLayout(
         document.documentElement.clientWidth,
       headerLeft: headerRect?.left,
       headerWidth: headerRect?.width,
+      segmentScroll: Array.from(
+        document.querySelectorAll<HTMLElement>('.table-scroll'),
+      ).map((segment) => ({
+        clientWidth: segment.clientWidth,
+        overflowX: getComputedStyle(segment).overflowX,
+        scrollWidth: segment.scrollWidth,
+      })),
     }
   })
 
   expect(geometry.hasPageOverflow).toBe(false)
   expect(geometry.headerLeft).toBeCloseTo(geometry.boardLeft ?? 0, 0)
   expect(geometry.headerWidth).toBeCloseTo(geometry.boardWidth ?? 0, 0)
+  expect(
+    geometry.segmentScroll.every(({ overflowX, scrollWidth, clientWidth }) =>
+      expectSegmentScroll
+        ? overflowX === 'auto' && scrollWidth > clientWidth
+        : overflowX === 'clip' && scrollWidth <= clientWidth,
+    ),
+  ).toBe(true)
 }

@@ -363,3 +363,21 @@ Complete these tasks in order. Browser builds must use the application's version
   - Keep team renaming separate from destructive roster editing and do not unlock or alter fixture generation behavior; require no reset of results or confirmation for a valid non-destructive rename.
   - Add focused store and component tests with GIVEN-WHEN-THEN JSDoc for renaming before and after results exist, duplicate/empty/trimmed names, persistence failure, reload preservation, and confirmation that fixture and result identifiers remain unchanged.
   - Use Playwright MCP to verify the accessible rename workflow and visible updated names at desktop and tablet widths, then run the complete project check.
+
+- [x] **T39 — Remove the standings table's horizontal scrollbar**
+  - Investigate the standings layout and remove the visible horizontal scrollbar shown beneath the table when the table content fits the available viewport.
+  - Preserve readable standings columns, responsive behavior, and contained overflow for genuinely narrow viewports where the table cannot fit without scrolling.
+  - Ensure the fix does not introduce page-level horizontal overflow, clip team names or controls, or break the multi-column and narrow recombination behavior from T36–T37.
+  - Add or update focused component and responsive layout tests covering wide desktop, tablet, and narrow viewport behavior, including verification that no unnecessary scrollbar is rendered at supported wide sizes.
+  - Use Playwright MCP to reproduce the reported scrollbar and verify the corrected standings page at desktop and tablet widths, then run the complete project check.
+
+- [ ] **T40 — Add explained team point deductions**
+  - Add a league/season UI flow for deducting points from a selected team without changing match results, goals, cards, fixtures, or the underlying calculated match points.
+  - Require a non-negative integer deduction amount and a non-empty explanation; reject invalid values and preserve the prior state when validation or persistence fails.
+  - Apply deductions to standings points and ranking calculations consistently across Overall, Home only, and Away only modes, while keeping the raw match statistics available and distinguishable from administrative deductions.
+  - Persist each deduction with its team, amount, explanation, creation/update metadata, and stable identifier so deductions survive reloads, exports/imports, and later standings recalculation.
+  - Show an accessible info trigger beside a deducted team's points or team name. Opening it should display an overlay/dialog such as “{Team} lost {N} points for the following reason: {reason}” and list all deductions when more than one exists.
+  - Make the explanation available again after closing and reopening the overlay, including after navigation or reload; support editing and removing deductions with confirmation while keeping an audit-safe history or clear record of the current reasons.
+  - Ensure shared positions, completed-season ordering, locked tiebreakers, average totals, and point-deduction display remain deterministic and clearly distinguish deducted points from match-earned points.
+  - Add focused store, ranking, persistence, import/export, and component tests with GIVEN-WHEN-THEN JSDoc for validation, multiple deductions, calculation in all table modes, persistence/reload, overlay accessibility, editing/removal, and failure rollback.
+  - Use Playwright MCP to verify the deduction workflow and readable reasoning overlay at desktop and tablet widths, then run the complete project check.
