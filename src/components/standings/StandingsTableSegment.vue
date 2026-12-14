@@ -45,14 +45,18 @@ const emit = defineEmits<{ info: [row: StandingsRow] }>()
       <tbody>
         <tr v-for="row in rows" :key="row.teamId">
           <td class="position-cell">{{ row.position }}</td>
-          <th scope="row" class="team-cell" :title="row.teamName">
-            {{ row.teamName
-            }}<button
-              type="button"
-              class="deduction-trigger"
-              :aria-label="`Manage point deductions for ${row.teamName}`"
-              @click="emit('info', row)"
-            ></button>
+          <th scope="row" class="team-cell">
+            <span class="team-cell-content">
+              <span class="team-name" :title="row.teamName">{{
+                row.teamName
+              }}</span>
+              <button
+                type="button"
+                class="deduction-trigger"
+                :aria-label="`Manage point deductions for ${row.teamName}`"
+                @click="emit('info', row)"
+              ></button>
+            </span>
           </th>
           <td>{{ row.played }}</td>
           <td>{{ row.won }}</td>
@@ -142,10 +146,22 @@ const emit = defineEmits<{ info: [row: StandingsRow] }>()
 }
 
 .team-cell {
-  overflow: hidden;
   color: var(--color-chalk);
   font: 700 0.9rem/1.2 var(--font-headline);
   text-align: left !important;
+}
+
+.team-cell-content {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.team-name {
+  min-width: 0;
+  overflow: hidden;
+  flex: 1 1 auto;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -163,9 +179,9 @@ const emit = defineEmits<{ info: [row: StandingsRow] }>()
 }
 
 .deduction-trigger {
+  flex: 0 0 auto;
   width: 1.25rem;
   height: 1.25rem;
-  margin-left: 0.3rem;
   border: 1px solid var(--color-floodlight);
   border-radius: 50%;
   background: transparent;
