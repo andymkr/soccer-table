@@ -7,6 +7,8 @@ defineProps<{
   rows: readonly StandingsRow[]
   tableId?: string
 }>()
+
+const emit = defineEmits<{ info: [row: StandingsRow] }>()
 </script>
 
 <template>
@@ -44,7 +46,13 @@ defineProps<{
         <tr v-for="row in rows" :key="row.teamId">
           <td class="position-cell">{{ row.position }}</td>
           <th scope="row" class="team-cell" :title="row.teamName">
-            {{ row.teamName }}
+            {{ row.teamName
+            }}<button
+              type="button"
+              class="deduction-trigger"
+              :aria-label="`Manage point deductions for ${row.teamName}`"
+              @click="emit('info', row)"
+            ></button>
           </th>
           <td>{{ row.played }}</td>
           <td>{{ row.won }}</td>
@@ -53,7 +61,12 @@ defineProps<{
           <td>{{ row.scoredFor }}</td>
           <td>{{ row.scoredAgainst }}</td>
           <td>{{ row.scoreDifference }}</td>
-          <td class="points-cell">{{ row.points }}</td>
+          <td class="points-cell">
+            {{ row.points
+            }}<small v-if="row.deductedPoints > 0" class="deduction-note"
+              >({{ row.matchPoints }}−{{ row.deductedPoints }})</small
+            >
+          </td>
         </tr>
       </tbody>
     </table>
@@ -147,5 +160,28 @@ defineProps<{
 .points-cell {
   color: var(--color-chalk) !important;
   font-weight: 850 !important;
+}
+
+.deduction-trigger {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-left: 0.3rem;
+  border: 1px solid var(--color-floodlight);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-floodlight);
+  cursor: pointer;
+  font: 800 0.7rem/1 var(--font-utility);
+}
+
+.deduction-trigger::before {
+  content: 'i';
+}
+
+.deduction-note {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.58rem;
+  font-weight: 600;
 }
 </style>

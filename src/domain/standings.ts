@@ -1,4 +1,4 @@
-import type { EntityId, Match, TableMode, Team } from './models'
+import type { EntityId, Match, PointDeduction, TableMode, Team } from './models'
 
 export interface StandingsRow {
   position: number
@@ -12,6 +12,8 @@ export interface StandingsRow {
   scoredAgainst: number
   scoreDifference: number
   points: number
+  matchPoints: number
+  deductedPoints: number
   penaltyPoints: number
 }
 
@@ -24,6 +26,7 @@ export function calculateStandings(
   teams: readonly Team[],
   matches: readonly Match[],
   mode: TableMode = 'overall',
+  deductions: readonly PointDeduction[] = [],
 ): StandingsCalculation {
   const rows = teams.map(createEmptyRow)
   const rowsByTeamId = new Map(rows.map((row) => [row.teamId, row]))
@@ -54,6 +57,13 @@ export function calculateStandings(
     }
   }
 
+  for (const deduction of deductions) {
+    const row = rowsByTeamId.get(deduction.teamId)
+    if (!row) continue
+    row.deductedPoints += deduction.amount
+    row.points -= deduction.amount
+  }
+
   const totalPlayed = rows.reduce((total, row) => total + row.played, 0)
   const totalScored = rows.reduce((total, row) => total + row.scoredFor, 0)
   const rankedRows = rankRows(rows, matches, mode)
@@ -78,6 +88,8 @@ function createEmptyRow(team: Team): StandingsRow {
     scoredAgainst: 0,
     scoreDifference: 0,
     points: 0,
+    matchPoints: 0,
+    deductedPoints: 0,
     penaltyPoints: 0,
   }
 }
@@ -225,9 +237,11 @@ function applyResult(
   if (scoreFor > scoreAgainst) {
     row.won += 1
     row.points += 3
+    row.matchPoints += 3
   } else if (scoreFor === scoreAgainst) {
     row.drawn += 1
     row.points += 1
+    row.matchPoints += 1
   } else {
     row.lost += 1
   }

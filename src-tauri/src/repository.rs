@@ -30,6 +30,7 @@ pub struct Season {
     pub matches: Vec<Match>,
     pub leg_count: i64,
     pub random_tiebreaker_locks: Vec<RandomTiebreakerLock>,
+    pub deductions: Vec<PointDeduction>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -55,6 +56,17 @@ pub struct Match {
     pub away_yellow_cards: i64,
     pub home_red_cards: i64,
     pub away_red_cards: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PointDeduction {
+    pub id: String,
+    pub team_id: String,
+    pub amount: i64,
+    pub explanation: String,
+    pub created_at: String,
+    pub updated_at: String,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -243,7 +255,7 @@ fn load_state(connection: &Connection) -> rusqlite::Result<AppState> {
         connection,
         "SELECT s.id, s.league_id, s.name, s.leg_count, s.created_at, s.updated_at FROM seasons s JOIN leagues l ON l.id = s.league_id ORDER BY l.sort_order, s.sort_order",
         [],
-        |row| Ok(Season { id: row.get(0)?, league_id: row.get(1)?, name: row.get(2)?, leg_count: row.get(3)?, teams: vec![], matches: vec![], random_tiebreaker_locks: vec![], created_at: row.get(4)?, updated_at: row.get(5)? }),
+        |row| Ok(Season { id: row.get(0)?, league_id: row.get(1)?, name: row.get(2)?, leg_count: row.get(3)?, teams: vec![], matches: vec![], random_tiebreaker_locks: vec![], deductions: vec![], created_at: row.get(4)?, updated_at: row.get(5)? }),
     )?;
 
     for season in &mut seasons {
@@ -260,6 +272,7 @@ fn load_state(connection: &Connection) -> rusqlite::Result<AppState> {
         )?;
         season.matches = query_all(connection, "SELECT id, leg, round, home_team_id, away_team_id, home_score, away_score, home_yellow_cards, away_yellow_cards, home_red_cards, away_red_cards FROM matches WHERE season_id = ?1 ORDER BY leg, round, sort_order", [&season.id], map_match)?;
         season.random_tiebreaker_locks = load_locks(connection, &season.id)?;
+        season.deductions = query_all(connection, "SELECT id, team_id, amount, explanation, created_at, updated_at FROM point_deductions WHERE season_id = ?1 ORDER BY created_at, id", [&season.id], |row| Ok(PointDeduction { id: row.get(0)?, team_id: row.get(1)?, amount: row.get(2)?, explanation: row.get(3)?, created_at: row.get(4)?, updated_at: row.get(5)? }))?;
     }
     Ok(AppState { leagues, seasons })
 }
@@ -338,6 +351,9 @@ fn insert_state(transaction: &Transaction<'_>, state: &AppState) -> rusqlite::Re
         }
         insert_matches(transaction, &season.id, &season.matches)?;
         insert_locks(transaction, &season.id, &season.random_tiebreaker_locks)?;
+        for deduction in &season.deductions {
+            transaction.execute("INSERT INTO point_deductions (id, season_id, team_id, amount, explanation, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", params![deduction.id, season.id, deduction.team_id, deduction.amount, deduction.explanation, deduction.created_at, deduction.updated_at])?;
+        }
     }
     Ok(())
 }
@@ -477,6 +493,7 @@ mod tests {
                     team_ids: vec!["team-b".into(), "team-a".into()],
                     ordered_team_ids: vec!["team-a".into(), "team-b".into()],
                 }],
+                deductions: vec![],
                 created_at: "created".into(),
                 updated_at: "updated".into(),
             }],

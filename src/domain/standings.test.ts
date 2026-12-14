@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Match, TableMode, Team } from './models'
+import type { Match, PointDeduction, TableMode, Team } from './models'
 import { calculateStandings } from './standings'
 
 const teams: Team[] = [
@@ -46,6 +46,32 @@ function rankedTeamIds(
 }
 
 describe('standings calculation', () => {
+  /**
+   * GIVEN a played match and an administrative deduction for the winner
+   * WHEN Overall, Home only, and Away only standings are calculated
+   * THEN match-earned points remain visible while every table mode applies the deduction
+   */
+  it('applies explained deductions without changing match statistics', () => {
+    const deduction: PointDeduction = {
+      id: 'deduction-1',
+      teamId: 'alpha',
+      amount: 2,
+      explanation: 'Registration breach',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    }
+
+    for (const mode of ['overall', 'home', 'away'] as const) {
+      const row = calculateStandings(teams, [createMatch()], mode, [
+        deduction,
+      ]).rows.find(({ teamId }) => teamId === 'alpha')!
+      expect(row.points).toBe(mode === 'away' ? -2 : 1)
+      expect(row.matchPoints).toBe(mode === 'away' ? 0 : 3)
+      expect(row.deductedPoints).toBe(2)
+      expect(row.won).toBe(mode === 'away' ? 0 : 1)
+    }
+  })
+
   /**
    * GIVEN fixtures containing a win, draw, and loss for Alpha
    * WHEN overall standings are calculated

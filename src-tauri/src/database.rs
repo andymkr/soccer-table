@@ -9,7 +9,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use thiserror::Error;
 
 pub const DATABASE_FILE_NAME: &str = "db.sqlite";
-const CURRENT_SCHEMA_VERSION: i64 = 1;
+const CURRENT_SCHEMA_VERSION: i64 = 2;
 const BUSY_TIMEOUT_MILLISECONDS: u64 = 5_000;
 
 struct Migration {
@@ -18,11 +18,10 @@ struct Migration {
     sql: &'static str,
 }
 
-const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    description: "create normalized tournament schema",
-    sql: include_str!("../migrations/0001_initial.sql"),
-}];
+const MIGRATIONS: &[Migration] = &[
+    Migration { version: 1, description: "create normalized tournament schema", sql: include_str!("../migrations/0001_initial.sql") },
+    Migration { version: 2, description: "add explained point deductions", sql: include_str!("../migrations/0002_point_deductions.sql") },
+];
 
 #[derive(Debug, Error)]
 pub enum DatabaseError {
@@ -350,7 +349,7 @@ mod tests {
             })
             .expect("league should remain");
 
-        assert_eq!(migration_count, 1);
+        assert_eq!(migration_count, 2);
         assert_eq!(league_name, "League");
     }
 

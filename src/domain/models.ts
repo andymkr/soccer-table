@@ -27,6 +27,15 @@ export interface RandomTiebreakerLock {
   orderedTeamIds: EntityId[]
 }
 
+export interface PointDeduction {
+  id: EntityId
+  teamId: EntityId
+  amount: number
+  explanation: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface Season {
   id: EntityId
   leagueId: EntityId
@@ -35,6 +44,7 @@ export interface Season {
   matches: Match[]
   legCount: number
   randomTiebreakerLocks: RandomTiebreakerLock[]
+  deductions: PointDeduction[]
   createdAt: string
   updatedAt: string
 }

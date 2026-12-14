@@ -3,6 +3,7 @@ import type {
   AppState,
   League,
   Match,
+  PointDeduction,
   RandomTiebreakerLock,
   Season,
   TableMode,
@@ -231,6 +232,12 @@ function validateRelationships(state: AppState): string | null {
         return `Season "${season.name}" has an invalid random tiebreaker lock.`
       }
     }
+
+    for (const deduction of season.deductions ?? []) {
+      if (!seasonTeamIds.has(deduction.teamId)) {
+        return `Deduction "${deduction.id}" refers to an unknown team.`
+      }
+    }
   }
   return null
 }
@@ -268,6 +275,7 @@ function isSeason(value: unknown): value is Season {
       'matches',
       'legCount',
       'randomTiebreakerLocks',
+      'deductions',
       'createdAt',
       'updatedAt',
     ]) &&
@@ -281,6 +289,29 @@ function isSeason(value: unknown): value is Season {
     isIntegerInRange(value.legCount, 1, 4) &&
     Array.isArray(value.randomTiebreakerLocks) &&
     value.randomTiebreakerLocks.every(isRandomTiebreakerLock) &&
+    (value.deductions === undefined ||
+      (Array.isArray(value.deductions) &&
+        value.deductions.every(isPointDeduction))) &&
+    isTimestamp(value.createdAt) &&
+    isTimestamp(value.updatedAt)
+  )
+}
+
+function isPointDeduction(value: unknown): value is PointDeduction {
+  return (
+    isRecord(value) &&
+    hasOnlyKeys(value, [
+      'id',
+      'teamId',
+      'amount',
+      'explanation',
+      'createdAt',
+      'updatedAt',
+    ]) &&
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.teamId) &&
+    isNonNegativeInteger(value.amount) &&
+    isNonEmptyString(value.explanation) &&
     isTimestamp(value.createdAt) &&
     isTimestamp(value.updatedAt)
   )

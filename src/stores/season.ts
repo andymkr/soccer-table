@@ -3,13 +3,14 @@ import { computed } from 'vue'
 
 import { generateRoundRobinFixtures } from '@/domain/fixtures'
 import { createId, createTimestamp } from '@/domain/identity'
-import type { Match, Season, Team } from '@/domain/models'
+import type { Match, PointDeduction, Season, Team } from '@/domain/models'
 import { calculateSeasonStandings } from '@/domain/seasonStandings'
 import {
   validateCardCount,
   validateLegCount,
   validateName,
   validateScore,
+  validateNonNegativeInteger,
   validateTeamCount,
   type ValidationResult,
 } from '@/domain/validation'
@@ -46,6 +47,12 @@ export interface RegenerateFixturesInput {
   legCount?: unknown
   teamInput?: unknown
   confirmResultDeletion?: boolean
+}
+
+export interface PointDeductionInput {
+  teamId: string
+  amount: unknown
+  explanation: unknown
 }
 
 export function parseBulkTeamInput(input: unknown): ValidationResult<string[]> {
@@ -140,6 +147,7 @@ export const useSeasonStore = defineStore('seasons', () => {
       matches: [],
       legCount: legCountResult.value,
       randomTiebreakerLocks: [],
+      deductions: [],
       createdAt: timestamp,
       updatedAt: timestamp,
     }
@@ -183,6 +191,7 @@ export const useSeasonStore = defineStore('seasons', () => {
       matches: generateRoundRobinFixtures(teams, legCountResult.value),
       legCount: legCountResult.value,
       randomTiebreakerLocks: [],
+      deductions: [],
       createdAt: timestamp,
       updatedAt: timestamp,
     }
@@ -296,6 +305,7 @@ export const useSeasonStore = defineStore('seasons', () => {
 
     season.teams = namesResult.value.map((name) => ({ id: createId(), name }))
     season.randomTiebreakerLocks = []
+    season.deductions = season.deductions ?? []
     touch(season)
 
     return persisted(season.teams)
@@ -398,6 +408,70 @@ export const useSeasonStore = defineStore('seasons', () => {
     return persisted(season)
   }
 
+  function addPointDeduction(
+    seasonId: string,
+    input: PointDeductionInput,
+  ): StoreMutationResult<PointDeduction> {
+    const season = seasonById(seasonId)
+    if (!season) return notFound(`Season ${seasonId} was not found`)
+    const team = season.teams.find((candidate) => candidate.id === input.teamId)
+    if (!team) return notFound(`Team ${input.teamId} was not found`)
+    const validated = validateDeduction(input)
+    if (!validated.valid) return validationFailure(validated.error)
+    const deduction: PointDeduction = {
+      id: createId(),
+      teamId: team.id,
+      amount: validated.value.amount,
+      explanation: validated.value.explanation,
+      createdAt: createTimestamp(),
+      updatedAt: createTimestamp(),
+    }
+    season.deductions = [...(season.deductions ?? []), deduction]
+    touch(season)
+    return persisted(deduction)
+  }
+
+  function updatePointDeduction(
+    seasonId: string,
+    deductionId: string,
+    input: Omit<PointDeductionInput, 'teamId'>,
+  ): StoreMutationResult<PointDeduction> {
+    const season = seasonById(seasonId)
+    if (!season) return notFound(`Season ${seasonId} was not found`)
+    const deduction = (season.deductions ?? []).find(
+      ({ id }) => id === deductionId,
+    )
+    if (!deduction) return notFound(`Deduction ${deductionId} was not found`)
+    const validated = validateDeduction({ teamId: deduction.teamId, ...input })
+    if (!validated.valid) return validationFailure(validated.error)
+    const previous = { ...deduction }
+    Object.assign(deduction, validated.value, { updatedAt: createTimestamp() })
+    touch(season)
+    const saveResult = appState.persist().then((result) => {
+      if (!result.success) Object.assign(deduction, previous)
+      return result
+    })
+    return { success: true, value: deduction, saveResult }
+  }
+
+  function removePointDeduction(
+    seasonId: string,
+    deductionId: string,
+  ): StoreMutationResult<PointDeduction> {
+    const season = seasonById(seasonId)
+    if (!season) return notFound(`Season ${seasonId} was not found`)
+    const deductions = season.deductions ?? []
+    const index = deductions.findIndex(({ id }) => id === deductionId)
+    if (index === -1) return notFound(`Deduction ${deductionId} was not found`)
+    const [removed] = deductions.splice(index, 1)
+    touch(season)
+    const saveResult = appState.persist().then((result) => {
+      if (!result.success) deductions.splice(index, 0, removed!)
+      return result
+    })
+    return { success: true, value: removed!, saveResult }
+  }
+
   function regenerateFixtures(
     seasonId: string,
     input: RegenerateFixturesInput = {},
@@ -461,6 +535,9 @@ export const useSeasonStore = defineStore('seasons', () => {
     updateRoundResults,
     resetAllResults,
     regenerateFixtures,
+    addPointDeduction,
+    updatePointDeduction,
+    removePointDeduction,
     savePendingChanges,
     clearSaveError: appState.clearSaveError,
   }
@@ -553,6 +630,19 @@ function touch(season: Season): void {
 
 function validationFailure(message: string): StoreMutationResult<never> {
   return failure('validation', message)
+}
+
+function validateDeduction(
+  input: PointDeductionInput,
+): ValidationResult<Pick<PointDeduction, 'amount' | 'explanation'>> {
+  const amount = validateNonNegativeInteger(input.amount, 'Deduction amount')
+  if (!amount.valid) return amount
+  const explanation = validateName(input.explanation, 'Deduction explanation')
+  if (!explanation.valid) return explanation
+  return {
+    valid: true,
+    value: { amount: amount.value, explanation: explanation.value },
+  }
 }
 
 function failure(

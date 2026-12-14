@@ -34,7 +34,12 @@ export function calculateSeasonStandings(
   const calculations = new Map(
     TABLE_MODES.map((tableMode) => [
       tableMode,
-      calculateStandings(season.teams, season.matches, tableMode),
+      calculateStandings(
+        season.teams,
+        season.matches,
+        tableMode,
+        season.deductions ?? [],
+      ),
     ]),
   )
   const isComplete = isSeasonComplete(season)

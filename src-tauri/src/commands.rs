@@ -487,6 +487,7 @@ mod tests {
                     team_ids: vec!["a".into(), "b".into()],
                     ordered_team_ids: vec!["b".into(), "a".into()],
                 }],
+                deductions: vec![],
                 created_at: "2026-08-18T00:00:00Z".into(),
                 updated_at: "2026-08-18T00:00:00Z".into(),
             }],

@@ -2,10 +2,13 @@
 import { computed, shallowRef } from 'vue'
 
 import type { Season, TableMode } from '@/domain/models'
+import type { PointDeduction } from '@/domain/models'
 import { calculateSeasonStandings } from '@/domain/seasonStandings'
+import { useSeasonStore } from '@/stores/season'
 
 import { splitStandingsRows } from './standingsSegments'
 import StandingsTableSegment from './StandingsTableSegment.vue'
+import PointDeductionsDialog from './PointDeductionsDialog.vue'
 
 interface TableModeOption {
   label: string
@@ -17,6 +20,19 @@ const props = defineProps<{
   columnCount: number
   season: Season
 }>()
+const seasonStore = useSeasonStore()
+const showDeductions = shallowRef(false)
+const selectedTeamId = shallowRef<string | null>(null)
+const deductionError = shallowRef<string | null>(null)
+const deductionPending = shallowRef(false)
+const selectedTeam = computed(() =>
+  props.season.teams.find(({ id }) => id === selectedTeamId.value),
+)
+const selectedDeductions = computed(() =>
+  (props.season.deductions ?? []).filter(
+    ({ teamId }) => teamId === selectedTeamId.value,
+  ),
+)
 
 const modeOptions: readonly TableModeOption[] = [
   { label: 'Overall', shortLabel: 'All matches', value: 'overall' },
@@ -41,6 +57,42 @@ const segments = computed(() =>
 const boardStyle = computed(() => ({
   '--standings-columns': segments.value.length,
 }))
+
+function openDeductions(row: { teamId: string }): void {
+  selectedTeamId.value = row.teamId
+  deductionError.value = null
+  showDeductions.value = true
+}
+
+async function saveDeduction(values: {
+  amount: number
+  explanation: string
+  id?: string
+}): Promise<void> {
+  if (!selectedTeamId.value) return
+  deductionPending.value = true
+  const result = values.id
+    ? seasonStore.updatePointDeduction(props.season.id, values.id, values)
+    : seasonStore.addPointDeduction(props.season.id, {
+        teamId: selectedTeamId.value,
+        ...values,
+      })
+  if (!result.success) deductionError.value = result.message
+  else {
+    const saveResult = await result.saveResult
+    if (!saveResult.success) deductionError.value = saveResult.message
+  }
+  deductionPending.value = false
+}
+
+async function removeDeduction(deduction: PointDeduction): Promise<void> {
+  if (!window.confirm(`Remove the deduction: ${deduction.explanation}?`)) return
+  const result = seasonStore.removePointDeduction(props.season.id, deduction.id)
+  if (result.success) {
+    const saveResult = await result.saveResult
+    if (!saveResult.success) deductionError.value = saveResult.message
+  }
+}
 </script>
 
 <template>
@@ -87,6 +139,7 @@ const boardStyle = computed(() => ({
             ? tableCaption
             : `${tableCaption}, positions ${segment.startPosition}–${segment.endPosition}`
         "
+        @info="openDeductions"
       >
       </StandingsTableSegment>
     </div>
@@ -95,6 +148,15 @@ const boardStyle = computed(() => ({
       <span>Average total:</span>
       <strong>{{ standings.averageTotal }}</strong>
     </footer>
+    <PointDeductionsDialog
+      v-model:visible="showDeductions"
+      :team="selectedTeam"
+      :deductions="selectedDeductions"
+      :error-message="deductionError"
+      :submitting="deductionPending"
+      @save="saveDeduction"
+      @remove="removeDeduction"
+    />
   </section>
 </template>
 

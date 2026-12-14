@@ -3,6 +3,7 @@ import type {
   League,
   Match,
   RandomTiebreakerLock,
+  PointDeduction,
   Season,
   TableMode,
   Team,
@@ -115,6 +116,7 @@ function isSeason(value: unknown): value is Season {
       'matches',
       'legCount',
       'randomTiebreakerLocks',
+      'deductions',
       'createdAt',
       'updatedAt',
     ]) &&
@@ -128,6 +130,30 @@ function isSeason(value: unknown): value is Season {
     isIntegerInRange(value.legCount, 1, 4) &&
     Array.isArray(value.randomTiebreakerLocks) &&
     value.randomTiebreakerLocks.every(isRandomTiebreakerLock) &&
+    (value.deductions === undefined ||
+      (Array.isArray(value.deductions) &&
+        value.deductions.every(isPointDeduction))) &&
+    isString(value.createdAt) &&
+    isString(value.updatedAt)
+  )
+}
+
+function isPointDeduction(value: unknown): value is PointDeduction {
+  return (
+    isRecord(value) &&
+    hasOnlyKeys(value, [
+      'id',
+      'teamId',
+      'amount',
+      'explanation',
+      'createdAt',
+      'updatedAt',
+    ]) &&
+    isString(value.id) &&
+    isString(value.teamId) &&
+    isNonNegativeInteger(value.amount) &&
+    isString(value.explanation) &&
+    value.explanation.trim().length > 0 &&
     isString(value.createdAt) &&
     isString(value.updatedAt)
   )
